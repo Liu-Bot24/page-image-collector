@@ -21,7 +21,7 @@ A Chrome extension for daily browsing scenarios, used to quickly collect web pag
 ### Install from GitHub Releases
 
 1. Go to the project's `Releases` page.
-2. Download the unpacked zip for the corresponding version, e.g., `page-image-collector-1.3.0-unpacked.zip`.
+2. Download the unpacked zip for the corresponding version, e.g., `page-image-collector-1.3.1-unpacked.zip`.
 3. Open `chrome://extensions/`.
 4. Enable "Developer mode".
 5. Unzip the downloaded ZIP file.
@@ -31,6 +31,19 @@ A Chrome extension for daily browsing scenarios, used to quickly collect web pag
 ## Documentation
 
 - Privacy Policy: [PRIVACY.md](./PRIVACY.md)
+
+## What's New in 1.3.1
+
+- Downloads and ZIP exports no longer save a web page or error message as an image file; the item counts as failed or moves to the next address. Single downloads and right-click "Download original" work the same way.
+- ZIP export keeps waiting for a slow original instead of falling back to the thumbnail.
+- Single downloads from the lightbox report "Downloaded" only after the file has finished, and show the reason when they fail.
+- The selected count and batch copy, download, and hide act only on selected images visible under the current filters; selections hidden by a filter are kept.
+- Right-click "Download original" and "Copy original" fall back to the address on the page when the rewritten high-resolution address fails; two rewrite rules were corrected, and the Discord size rule now applies only to Discord image addresses.
+- "Unlock right-click" no longer blocks pasting or dragging non-image content; the context-menu check mark follows the current tab.
+- With "Save as JPG" enabled, transparent images get a white background instead of black.
+- Fixed downloads, ZIP export, copying, and previews all failing in some setups when cleanup of rules from earlier versions failed.
+- srcset images whose addresses contain commas are now recognized correctly instead of selecting a truncated address.
+- The English UI now translates status notices and the Hidden filter; the size-sort toggle starts in the same state as the actual sorting.
 
 ## What's New in 1.3.0
 
@@ -300,5 +313,5 @@ For dynamic pages, it is recommended to perform a manual scan first, then enable
 
 ## Version Info
 
-- Version: `1.3.0`
+- Version: `1.3.1`
 - Manifest: `MV3`
