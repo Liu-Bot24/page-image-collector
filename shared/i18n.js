@@ -115,6 +115,8 @@
       "status.scanCompleteAutoFailed": "采集完成，但自动采集启动失败",
       "status.cleared": "已清理采集结果",
       "status.queued": "已加入下载队列",
+      "status.downloading": "正在下载…",
+      "status.downloaded": "已下载",
       "status.copyFailed": "复制失败",
       "status.copiedImage": "已复制图片",
       "status.copiedLink": "已复制链接",
@@ -129,6 +131,7 @@
       "status.comicStartFailed": "漫画模式启动失败",
       "error.previousBatchInterrupted": "上次批量下载任务已中断，请重新开始",
       "error.batchAlreadyRunning": "当前已有批量下载任务进行中，请稍后再试",
+      "error.textNotImage": "返回的是网页或文本，不是图片",
       "error.paginationScanFailed": "分页图片扫描失败",
       "error.paginationCancelled": "漫画分页加载已取消",
       "error.collectionChanged": "原网页已切换或采集结果已清空",
@@ -248,6 +251,8 @@
       "status.scanCompleteAutoFailed": "Scan complete, but auto collect failed to start",
       "status.cleared": "Cleared collected images",
       "status.queued": "Added to download queue",
+      "status.downloading": "Downloading…",
+      "status.downloaded": "Downloaded",
       "status.copyFailed": "Copy failed",
       "status.copiedImage": "Copied image",
       "status.copiedLink": "Copied link",
@@ -262,6 +267,7 @@
       "status.comicStartFailed": "Comic mode failed to start",
       "error.previousBatchInterrupted": "The previous batch download was interrupted. Start it again",
       "error.batchAlreadyRunning": "A batch download is already running. Try again later",
+      "error.textNotImage": "The address returned a web page or text, not an image",
       "error.paginationScanFailed": "Pagination image scan failed",
       "error.paginationCancelled": "Comic pagination was cancelled",
       "error.collectionChanged": "The source page changed or the collected results were cleared",
@@ -345,7 +351,8 @@
         .replaceAll("分页图片扫描失败", t("en", "error.paginationScanFailed"))
         .replaceAll("漫画分页加载已取消", t("en", "error.paginationCancelled"))
         .replaceAll("原网页已切换或采集结果已清空", t("en", "error.collectionChanged"))
-        .replaceAll("页面正在加载或清理采集结果", t("en", "error.collectionBusy"));
+        .replaceAll("页面正在加载或清理采集结果", t("en", "error.collectionBusy"))
+        .replaceAll("返回的是网页或文本，不是图片", t("en", "error.textNotImage"));
     }
     return text
       .replaceAll("Unknown error", t("zh", "common.unknownError"))
@@ -356,7 +363,8 @@
       .replaceAll(t("en", "error.paginationScanFailed"), t("zh", "error.paginationScanFailed"))
       .replaceAll(t("en", "error.paginationCancelled"), t("zh", "error.paginationCancelled"))
       .replaceAll(t("en", "error.collectionChanged"), t("zh", "error.collectionChanged"))
-      .replaceAll(t("en", "error.collectionBusy"), t("zh", "error.collectionBusy"));
+      .replaceAll(t("en", "error.collectionBusy"), t("zh", "error.collectionBusy"))
+      .replaceAll(t("en", "error.textNotImage"), t("zh", "error.textNotImage"));
   };
 
   const translateActionName = (language, value) => {

@@ -68,6 +68,34 @@ test("recovery observes completed browser download without enqueuing it twice", 
   assert.equal(result.results[0].downloadId, 77);
 });
 
+test("a recovered download that proves to be a text page is removed and the next candidate is tried", async () => {
+  const checked = [];
+  const h = harness(pendingJob(), {
+    removeTextDownload: async (pending, sourceUrl) => { checked.push([pending.downloadId, pending.url, sourceUrl]); return true; }
+  });
+  const result = await h.manager.resume(tabId);
+  assert.deepEqual(checked.map(([id, url]) => [id, url]), [[77, image("first").hdSrc]]);
+  assert.equal(h.downloads.length, 1);
+  assert.equal(h.downloads[0].options.recoveryFallback, true);
+  assert.equal(h.downloads[0].options.resumeAfterUrl, image("first").hdSrc);
+  assert.equal(result.succeeded, 1);
+  assert.equal(result.results[0].downloadId, 88);
+});
+
+test("a recovered image download, or one saved from a blob, is counted without a second download", async () => {
+  for (const [pending, checks] of [
+    [pendingJob().pending, 1],
+    [{ ...pendingJob().pending, url: "blob:chrome-extension://id/x", transport: "blob" }, 0]
+  ]) {
+    let calls = 0;
+    const h = harness(pendingJob({ pending }), { removeTextDownload: async () => { calls += 1; return false; } });
+    const result = await h.manager.resume(tabId);
+    assert.equal(calls, checks);
+    assert.equal(h.downloads.length, 0);
+    assert.equal(result.succeeded, 1);
+  }
+});
+
 test("recovery waits for an in-progress task and does not restart a cancelled image", async () => {
   let complete;
   const h = harness(pendingJob(), { waitForTerminal: async (downloadId) => {

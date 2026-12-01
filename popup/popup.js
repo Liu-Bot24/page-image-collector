@@ -1684,12 +1684,14 @@ const bindEvents = () => {
   elements.lightboxNext.addEventListener("click", () => navigateLightbox(1));
   elements.lightboxDownload.addEventListener("click", async () => {
     if (!lightboxImage) return;
+    // The reply comes once the file has landed and been checked.
+    setActionStatus("正在下载…", 0);
     const result = await sendMessage(MSG.DOWNLOAD, { image: lightboxImage });
     if (!result.success) {
       setActionStatus(`下载失败: ${result.error || "未知错误"}`, 3200);
       return;
     }
-    setActionStatus("已加入下载队列");
+    setActionStatus("已下载");
   });
   elements.lightboxCopy.addEventListener("click", async () => {
     if (!lightboxImage) return;

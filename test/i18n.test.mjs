@@ -167,6 +167,12 @@ test("shared i18n translates dynamic viewer labels and nested runtime errors", (
     "Download failed: A batch download is already running. Try again later"
   );
   assert.equal(
+    api.translateText("en", "下载失败: 返回的是网页或文本，不是图片"),
+    "Download failed: The address returned a web page or text, not an image"
+  );
+  assert.equal(api.translateText("en", "正在下载…"), "Downloading…");
+  assert.equal(api.translateText("en", "已下载"), "Downloaded");
+  assert.equal(
     api.translateText("en", "分页加载失败: 漫画分页加载已取消"),
     "Pagination load failed: Comic pagination was cancelled"
   );

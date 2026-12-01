@@ -56,6 +56,9 @@ export const createDirectDownloadJobManager = ({
   getDownloadState,
   waitForTerminal,
   cancelDownload,
+  // Resolves true when a recovered network download turned out to be a text
+  // page and its file was removed; downloadImage checks its own downloads.
+  removeTextDownload = async () => false,
   onStatus = () => {},
   onImageResult = () => {},
   createTaskId = () => `direct_${Date.now()}_${Math.random().toString(36).slice(2)}`,
@@ -179,6 +182,10 @@ export const createDirectDownloadJobManager = ({
                 if (afterCancel?.state === "complete" || afterCancel?.state === "interrupted") terminal = afterCancel;
                 else result = { success: false, error: "无法停止超时下载，请检查浏览器下载记录", fallbackUsed: false };
               }
+            }
+            if (!result && terminal.state === "complete" && pending.transport === "http" &&
+                await removeTextDownload(pending, item.image.sourceUrl)) {
+              terminal = { state: "interrupted", error: "返回的是网页或文本，不是图片" };
             }
             if (!result) {
               if (terminal.state === "complete" || terminal.error === "USER_CANCELED") {

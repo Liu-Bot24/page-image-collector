@@ -23,7 +23,6 @@ const loadFunctions = (names, overrides = {}) => {
     withImageRefererRequest: async (_url, _sourceUrl, operation) => await operation(),
     fetchBlob: async () => { throw new Error("fetch unavailable"); },
     removeTextDownload: async () => false,
-    removeTextDownloadWhenDone: async () => false,
     ...overrides
   });
   for (const name of names) vm.runInContext(functionSource(name), context);
@@ -217,20 +216,7 @@ test("a direct download proven to be a text page counts as failed and moves to t
   });
   const failed = await allText.run("downloadImage(fixture, { awaitCompletion: true })");
   assert.equal(failed.success, false);
-  assert.equal(failed.error, "text response is not an image");
-});
-
-test("a single download that is reported once queued is checked when it lands", async () => {
-  const checked = [];
-  const loaded = loadFunctions(["downloadImage"], {
-    fixture: image,
-    downloadByUrl: async (url) => ({ success: true, downloadId: 5, url, state: "in_progress" }),
-    removeTextDownload: async () => assert.fail("a queued download is not complete yet"),
-    removeTextDownloadWhenDone: async (...args) => { checked.push(args); return true; }
-  });
-  const result = await loaded.run("downloadImage(fixture, {})");
-  assert.equal(result.success, true);
-  assert.deepEqual(checked, [[5, image.hdSrc, image.sourceUrl]]);
+  assert.equal(failed.error, "返回的是网页或文本，不是图片");
 });
 
 test("failed progress persistence cancels a newly created download and blocks fallback", async () => {

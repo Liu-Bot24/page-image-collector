@@ -104,6 +104,7 @@ const directDownloadJobs = createDirectDownloadJobManager({
   waitForTerminal: (downloadId, timeoutMs, pending, sourceUrl) =>
     withImageRefererRequest(['data', 'blob'].includes(pending?.transport) ? '' : pending?.url, sourceUrl, () => waitForDownloadTerminal(downloadId, timeoutMs)),
   cancelDownload: (downloadId) => chrome.downloads.cancel(downloadId),
+  removeTextDownload: (pending, sourceUrl) => removeTextDownload(pending.downloadId, pending.url, sourceUrl),
   onStatus: (tabId, status) => {
     if (status.active) activeBatchDownloads.add(tabId);
     else activeBatchDownloads.delete(tabId);
@@ -1179,7 +1180,7 @@ const downloadContextImageUrl = async (tabId, url) => {
   try {
     const result = await downloadByUrl(url, filename, { sourceUrl, awaitCompletion: true });
     if (await removeTextDownload(result.downloadId, url, sourceUrl)) {
-      return { success: false, error: "text response is not an image" };
+      return { success: false, error: "返回的是网页或文本，不是图片" };
     }
     return result;
   } catch (directError) {
@@ -2653,11 +2654,6 @@ const removeTextDownload = async (downloadId, url, sourceUrl) => {
   await chrome.downloads.removeFile(downloadId).catch(() => {});
   return true;
 };
-// A single download is reported once queued; its check runs when it lands.
-const removeTextDownloadWhenDone = async (downloadId, url, sourceUrl) => {
-  const terminal = await waitForDownloadTerminal(downloadId);
-  return terminal.state === "complete" && await removeTextDownload(downloadId, url, sourceUrl);
-};
 
 const downloadImage = async (image, options = {}) => {
   const { convertToJpg = false, index = 0, preferHD = true } = options;
@@ -2787,14 +2783,10 @@ const downloadImage = async (image, options = {}) => {
     const filename = `${baseFilename(image, index)}.${extFromUrl || "jpg"}`;
     try {
       const result = await downloadByUrl(url, filename, candidateOptions(i));
-      if (result.state === "complete") {
-        if (await removeTextDownload(result.downloadId, url, sourceUrl)) {
-          nonImageUrls.add(url);
-          lastError = new Error("text response is not an image");
-          continue;
-        }
-      } else {
-        removeTextDownloadWhenDone(result.downloadId, url, sourceUrl).catch(() => {});
+      if (result.state === "complete" && await removeTextDownload(result.downloadId, url, sourceUrl)) {
+        nonImageUrls.add(url);
+        lastError = new Error("返回的是网页或文本，不是图片");
+        continue;
       }
       return {
         ...result,
@@ -3235,9 +3227,11 @@ const handleMessage = async (message, sender) => {
       if (!image) return { success: false, error: "No image data provided" };
 
       const config = stateManager.getConfig(tabId);
+      // Wait for the file so a failure, or an error page that was removed, is reported.
       const result = await downloadImage(image, {
         convertToJpg: config.enableWebPConvert,
-        preferHD: config.enableHD
+        preferHD: config.enableHD,
+        awaitCompletion: true
       });
       if (image.id && image.hdSrc && image.hdSrc !== image.src) {
         stateManager.markHdRejected(tabId, image.id, result.fallbackUsed === true, image.collectionId);

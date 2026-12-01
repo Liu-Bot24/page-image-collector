@@ -212,12 +212,14 @@ Suitable for handling more complex collection tasks:
 
 - Selects the download source based on the current "Collect Original Image" setting.
 - When "Download as JPG" is enabled, it will convert applicable formats to JPG before downloading.
+- "Downloaded" is shown once the file has finished downloading; a failure shows its reason.
 
 ### Batch Download
 
 - In non-ZIP mode, images will be added one by one to the browser's download queue.
 - When "Download as JPG" is enabled, it will execute JPG conversion for convertible formats.
 - The current progress status will be displayed while the batch task is running.
+- When an image address returns a web page or text instead of an image (such as the error page of an expired link), that file is not kept; the image counts as failed or the next address is tried. Single downloads and the right-click "Download original" do the same.
 
 ### Batch ZIP Download
 

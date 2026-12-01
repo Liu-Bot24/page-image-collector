@@ -99,7 +99,6 @@ test('recovery resumes by candidate identity after binary URLs have been removed
     const requested = [];
     const context = vm.createContext({
       baseFilename: () => 'image', extensionFromUrl: () => 'jpg',
-      removeTextDownloadWhenDone: async () => false,
       downloadByUrl: async url => { requested.push(url); return { success: true, url, downloadId: 88 }; }
     });
     vm.runInContext(functionSource('getDownloadCandidates') + '\n' + functionSource('downloadImage') + '\nglobalThis.download = downloadImage;', context);
