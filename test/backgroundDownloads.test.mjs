@@ -22,6 +22,8 @@ const loadFunctions = (names, overrides = {}) => {
     formatFromUrl, mimeFromFormat, inspectImagePayload, resolveImagePayloadExtension, shouldConvertImageToJpg,
     withImageRefererRequest: async (_url, _sourceUrl, operation) => await operation(),
     fetchBlob: async () => { throw new Error("fetch unavailable"); },
+    removeTextDownload: async () => false,
+    removeTextDownloadWhenDone: async () => false,
     ...overrides
   });
   for (const name of names) vm.runInContext(functionSource(name), context);
@@ -141,6 +143,94 @@ test("network interruptions may use another candidate while cancellation cannot"
   assert.deepEqual(calls, [image.hdSrc, image.src]);
   assert.equal(result.success, true);
   assert.equal(result.fallbackUsed, true);
+});
+
+test("a finished direct download is removed only when the server labelled it as text and its body proves it", async () => {
+  const html = new TextEncoder().encode("<!doctype html><title>expired</title>");
+  const json = new TextEncoder().encode('{"error":"photo expired"}');
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]);
+  for (const [mime, body, removed, fetched] of [
+    ["image/jpeg", html, false, false],
+    ["application/octet-stream", html, false, false],
+    ["image/svg+xml", html, false, false],
+    ["", html, false, false],
+    ["text/html; charset=utf-8", html, true, true],
+    ["application/json", json, true, true],
+    ["application/problem+json", json, true, true],
+    ["text/html", png, false, true],
+    ["text/plain", png, false, true],
+    ["text/xml", new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'), false, true],
+    ["text/html", null, false, true]
+  ]) {
+    const removedIds = [];
+    let fetches = 0;
+    const loaded = loadFunctions(["TEXT_RESPONSE_MIME", "removeTextDownload"], {
+      isTextErrorPayload: (await import("../shared/zipCore.js")).isTextErrorPayload,
+      chrome: { downloads: {
+        search: async ({ id }) => [{ id, state: "complete", mime }],
+        removeFile: async (id) => { removedIds.push(id); }
+      } },
+      fetchBlob: async (url, _timeout, sourceUrl) => {
+        fetches += 1;
+        assert.equal(url, image.hdSrc);
+        assert.equal(sourceUrl, image.sourceUrl);
+        if (!body) throw new Error("HTTP 404");
+        return new Blob([body]);
+      }
+    });
+    loaded.context.fixture = image;
+    const result = await loaded.run("removeTextDownload(9, fixture.hdSrc, fixture.sourceUrl)");
+    assert.equal(result, removed, mime);
+    assert.deepEqual(removedIds, removed ? [9] : [], mime);
+    assert.equal(fetches > 0, fetched, mime);
+  }
+  // Still running or gone: nothing is fetched or removed.
+  for (const item of [{ state: "in_progress", mime: "text/html" }, undefined]) {
+    const loaded = loadFunctions(["TEXT_RESPONSE_MIME", "removeTextDownload"], {
+      chrome: { downloads: { search: async () => (item ? [item] : []), removeFile: async () => assert.fail("removed") } },
+      fetchBlob: async () => assert.fail("fetched")
+    });
+    assert.equal(await loaded.run("removeTextDownload(9, 'https://cdn.example.com/full.jpg', '')"), false);
+  }
+});
+
+test("a direct download proven to be a text page counts as failed and moves to the next candidate", async () => {
+  const calls = [];
+  const loaded = loadFunctions(["downloadImage"], {
+    fixture: image,
+    downloadByUrl: async (url) => { calls.push(url); return { success: true, downloadId: calls.length, url, state: "complete" }; },
+    removeTextDownload: async (downloadId, url, sourceUrl) => {
+      assert.equal(sourceUrl, image.sourceUrl);
+      return url === image.hdSrc;
+    }
+  });
+  const result = await loaded.run("downloadImage(fixture, { awaitCompletion: true })");
+  assert.deepEqual(calls, [image.hdSrc, image.src]);
+  assert.equal(result.success, true);
+  assert.equal(result.url, image.src);
+  assert.equal(result.fallbackUsed, true);
+
+  const allText = loadFunctions(["downloadImage"], {
+    fixture: image,
+    downloadByUrl: async (url) => ({ success: true, downloadId: 1, url, state: "complete" }),
+    removeTextDownload: async () => true
+  });
+  const failed = await allText.run("downloadImage(fixture, { awaitCompletion: true })");
+  assert.equal(failed.success, false);
+  assert.equal(failed.error, "text response is not an image");
+});
+
+test("a single download that is reported once queued is checked when it lands", async () => {
+  const checked = [];
+  const loaded = loadFunctions(["downloadImage"], {
+    fixture: image,
+    downloadByUrl: async (url) => ({ success: true, downloadId: 5, url, state: "in_progress" }),
+    removeTextDownload: async () => assert.fail("a queued download is not complete yet"),
+    removeTextDownloadWhenDone: async (...args) => { checked.push(args); return true; }
+  });
+  const result = await loaded.run("downloadImage(fixture, {})");
+  assert.equal(result.success, true);
+  assert.deepEqual(checked, [[5, image.hdSrc, image.sourceUrl]]);
 });
 
 test("failed progress persistence cancels a newly created download and blocks fallback", async () => {

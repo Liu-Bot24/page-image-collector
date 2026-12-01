@@ -62,11 +62,12 @@ test("a size suffix after a full file name is the only thing stripped", () => {
   assert.equal(resolveOriginalImageUrl("https://example.com/wallpaper-1920x1080.jpg_300x300.jpg"), "https://example.com/wallpaper-1920x1080.jpg");
 });
 
-const contextMenuHarness = ({ reachable, cancelBlob = false }) => {
+const contextMenuHarness = ({ reachable, cancelBlob = false, textPages = [] }) => {
   const requested = [];
   const fail = (url) => { throw Object.assign(new Error("HTTP 404 " + url), { retryable: true }); };
   const context = vm.createContext({
     URL, requested, MSG: { COPY_IMAGE_DATA_URL: "COPY" },
+    removeTextDownload: async (_downloadId, url) => textPages.includes(url),
     filenameFromImageUrl: (url) => url.split("/").pop(),
     resolveImageRequestSource: async () => "https://example.com/page",
     downloadByUrl: async (url) => { requested.push(["download", url]); return reachable.includes(url) ? { success: true, url } : fail(url); },
@@ -105,6 +106,17 @@ test("cancelling the rewritten download does not start another one", async () =>
   assert.equal(result.success, false);
   assert.equal(result.cancelled, true);
   assert.deepEqual(harness.requested.map(([, url]) => url), [rewritten, rewritten]);
+});
+
+test("right-click download falls back to the page address when the rewritten one saved a text page", async () => {
+  const page = "https://example.com/wallpaper-1920x1080.jpg";
+  const rewritten = "https://example.com/wallpaper.jpg";
+  const harness = contextMenuHarness({ reachable: [page, rewritten], textPages: [rewritten] });
+  const result = await harness.download(7, page);
+  assert.equal(result.success, true);
+  assert.equal(result.url, page);
+  // The text page is not fetched again as a blob and saved under an image name.
+  assert.deepEqual(harness.requested, [["download", rewritten], ["download", page]]);
 });
 
 test("right-click download keeps the rewritten address when it works", async () => {

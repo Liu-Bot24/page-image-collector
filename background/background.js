@@ -1177,7 +1177,11 @@ const downloadContextImageUrl = async (tabId, url) => {
   const filename = filenameFromImageUrl(url);
   const sourceUrl = await resolveImageRequestSource(tabId, url);
   try {
-    return await downloadByUrl(url, filename, { sourceUrl, awaitCompletion: true });
+    const result = await downloadByUrl(url, filename, { sourceUrl, awaitCompletion: true });
+    if (await removeTextDownload(result.downloadId, url, sourceUrl)) {
+      return { success: false, error: "text response is not an image" };
+    }
+    return result;
   } catch (directError) {
     if (directError?.cancelled || directError?.retryable === false) return { success: false, final: true, cancelled: directError.cancelled === true, error: directError.message };
     try {
@@ -2631,6 +2635,30 @@ const finishOffscreenZipTask = (payload = {}) => {
   return { success: true };
 };
 
+// A native download keeps the browser's own request (cookies, single-use
+// links), so it is not fetched beforehand. Only a response the server itself
+// labelled as text is fetched again afterwards; when that body proves to be an
+// error page or JSON, the file saved under an image name is removed.
+const TEXT_RESPONSE_MIME = /^(?:text\/[^;]+|application\/(?:json|xml|xhtml\+xml|[^;]+\+json))$/;
+const removeTextDownload = async (downloadId, url, sourceUrl) => {
+  try {
+    const [item] = await chrome.downloads.search({ id: downloadId });
+    const mime = String(item?.mime || "").split(";")[0].trim().toLowerCase();
+    if (item?.state !== "complete" || !TEXT_RESPONSE_MIME.test(mime)) return false;
+    const blob = await fetchBlob(url, 25000, sourceUrl);
+    if (!isTextErrorPayload(new Uint8Array(await blob.arrayBuffer()))) return false;
+  } catch (_error) {
+    return false;
+  }
+  await chrome.downloads.removeFile(downloadId).catch(() => {});
+  return true;
+};
+// A single download is reported once queued; its check runs when it lands.
+const removeTextDownloadWhenDone = async (downloadId, url, sourceUrl) => {
+  const terminal = await waitForDownloadTerminal(downloadId);
+  return terminal.state === "complete" && await removeTextDownload(downloadId, url, sourceUrl);
+};
+
 const downloadImage = async (image, options = {}) => {
   const { convertToJpg = false, index = 0, preferHD = true } = options;
   const candidates = Array.isArray(options.remainingCandidateUrls)
@@ -2758,8 +2786,18 @@ const downloadImage = async (image, options = {}) => {
     }
     const filename = `${baseFilename(image, index)}.${extFromUrl || "jpg"}`;
     try {
+      const result = await downloadByUrl(url, filename, candidateOptions(i));
+      if (result.state === "complete") {
+        if (await removeTextDownload(result.downloadId, url, sourceUrl)) {
+          nonImageUrls.add(url);
+          lastError = new Error("text response is not an image");
+          continue;
+        }
+      } else {
+        removeTextDownloadWhenDone(result.downloadId, url, sourceUrl).catch(() => {});
+      }
       return {
-        ...(await downloadByUrl(url, filename, candidateOptions(i))),
+        ...result,
         converted: false,
         fallbackUsed: usedFallback(i)
       };
